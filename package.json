@@ -1,28 +1,44 @@
 {
   "name": "markdown-editor-tweaks",
   "displayName": "Markdown Editor Tweaks",
-  "description": "讓內建 Markdown Editor 固定淺色，並可在 Editor 內調整內文寬度與字型大小。",
-  "version": "0.0.4",
+  "description": "%description%",
+  "version": "0.0.5",
   "publisher": "mrhihi",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/mrhihi/markdown-editor-tweaks.git"
   },
-  "categories": ["Other"],
-  "keywords": ["markdown", "editor", "light theme"],
-  "engines": { "vscode": "^1.100.0" },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "editor",
+    "light theme"
+  ],
+  "engines": {
+    "vscode": "^1.100.0"
+  },
   "main": "./extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
       {
         "command": "markdownEditorTweaks.pick",
-        "title": "Markdown Editor：寬度 / 字型 / 配色 / 圖片",
+        "title": "%command.pick%",
         "icon": "$(settings-gear)"
       },
-      { "command": "markdownEditorTweaks.reapply", "title": "Markdown Editor Tweaks：重新套用樣式" },
-      { "command": "markdownEditorTweaks.restore", "title": "Markdown Editor Tweaks：還原內建樣式" }
+      {
+        "command": "markdownEditorTweaks.reapply",
+        "title": "%command.reapply%"
+      },
+      {
+        "command": "markdownEditorTweaks.restore",
+        "title": "%command.restore%"
+      }
     ],
     "menus": {
       "editor/title": [
@@ -39,21 +55,22 @@
         "markdownEditorTweaks.lightTheme": {
           "type": "boolean",
           "default": true,
-          "description": "內建 Markdown Editor 固定使用淺色（不跟隨 VS Code 主題）。"
+          "description": "%config.lightTheme%"
         },
         "markdownEditorTweaks.width": {
           "type": "string",
           "default": "1200",
           "pattern": "^(full|[1-9][0-9]*|([1-9][0-9]?|100)%)$",
-          "patternErrorMessage": "請輸入正整數 (px)、1–100% 或 full",
-          "description": "內建 Markdown Editor 的內文最大寬度：px 數字（例 1200）、分頁寬度百分比（例 80%）、或 full 填滿視窗。內建預設為 900。"
+          "patternErrorMessage": "%config.width.error%",
+          "description": "%config.width%"
         },
         "markdownEditorTweaks.imageZoom": {
           "type": "boolean",
           "default": true,
-          "description": "單擊內建 Markdown Editor 中的圖片，以彈出視窗放大檢視（可縮放、拖曳，Esc 關閉）。"
+          "description": "%config.imageZoom%"
         }
       }
     }
-  }
+  },
+  "l10n": "./l10n"
 }

@@ -22,6 +22,9 @@
 .mdt-zoom-toolbar .mdt-zoom-level{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 .mdt-zoom-toolbar .mdt-zoom-sep{width:1px;height:18px;margin:0 4px;background:rgba(255,255,255,.3)}
 `;
+		const L10N = window.__mdtL10n || {};
+		const T = (en) => L10N[en] || en;
+
 		const styleEl = document.createElement('style');
 		styleEl.textContent = STYLE;
 		document.head.appendChild(styleEl);
@@ -57,16 +60,16 @@
 			const sepEl = () => Object.assign(document.createElement('span'), { className: 'mdt-zoom-sep' });
 			const level = document.createElement('span');
 			level.className = 'mdt-zoom-level';
-			level.title = '目前縮放比例';
+			level.title = T('Current zoom');
 			toolbar.append(
-				button('−', '縮小（-）', () => zoomBy(1 / STEP), 'mdt-zoom-big mdt-zoom-out'),
+				button('−', T('Zoom out (-)'), () => zoomBy(1 / STEP), 'mdt-zoom-big mdt-zoom-out'),
 				level,
-				button('+', '放大（+）', () => zoomBy(STEP), 'mdt-zoom-big mdt-zoom-in'),
+				button('+', T('Zoom in (+)'), () => zoomBy(STEP), 'mdt-zoom-big mdt-zoom-in'),
 				sepEl(),
-				button('符合視窗', '符合視窗（0）', () => fitView(), 'mdt-zoom-fit'),
-				button('100%', '原始大小（1）', () => actualSize(), 'mdt-zoom-actual'),
+				button(T('Fit'), T('Fit to window (0)'), () => fitView(), 'mdt-zoom-fit'),
+				button('100%', T('Actual size (1)'), () => actualSize(), 'mdt-zoom-actual'),
 				sepEl(),
-				button('✕', '關閉（Esc）', () => close(), 'mdt-zoom-close'),
+				button('✕', T('Close (Esc)'), () => close(), 'mdt-zoom-close'),
 			);
 			overlay.append(img, toolbar);
 			document.body.appendChild(overlay);

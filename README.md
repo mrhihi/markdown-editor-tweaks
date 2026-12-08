@@ -1,69 +1,79 @@
 # Markdown Editor Tweaks
 
-讓 VS Code 內建的 **Markdown Editor**（`vscode.markdown.editor`）：
+English | [繁體中文](README.zh-TW.md)
 
-- 固定使用淺色，VS Code 其他部分維持原本主題
-- 調整內文寬度（內建寫死 900px）
-- 調整字型大小
-- 單擊圖片以彈出視窗放大檢視（大圖不再被縮到看不清楚）
+Tweaks for VS Code's built-in **Markdown Editor** (`vscode.markdown.editor`):
 
-都可以直接在 Editor 裡切換：開啟 Markdown Editor 後，點右上角的齒輪按鈕。
+- Keep it light, while the rest of VS Code keeps its own theme
+- Adjust the content width (the built-in editor hard-codes 900px)
+- Adjust the font size
+- Click an image to open it in a zoomable lightbox, so large images are no longer shrunk past reading
 
-## 安裝
+Everything can be changed from inside the editor: open a Markdown file in the Markdown Editor and click the gear button in the top-right corner.
 
-到 [Releases](https://github.com/mrhihi/markdown-editor-tweaks/releases) 下載最新的 `.vsix`，然後：
+The UI follows the VS Code display language (English and Traditional Chinese; the Simplified Chinese UI also shows Traditional Chinese).
+
+## Install
+
+Download the latest `.vsix` from [Releases](https://github.com/mrhihi/markdown-editor-tweaks/releases), then:
 
 ```sh
-code --install-extension markdown-editor-tweaks-<版本>.vsix
+code --install-extension markdown-editor-tweaks-<version>.vsix
 ```
 
-或在 VS Code 的擴充功能面板選 **⋯ → Install from VSIX…**。
+Or, in the Extensions view, choose **⋯ → Install from VSIX…**.
 
-## 設定
+## Settings
 
-| 設定 | 預設 | 說明 |
+| Setting | Default | Description |
 |---|---|---|
-| `markdownEditorTweaks.lightTheme` | `true` | 固定淺色 |
-| `markdownEditorTweaks.width` | `"1200"` | 內文最大寬度：px 數字（例 `"1200"`）、分頁寬度百分比（例 `"80%"`）、或 `full` 填滿視窗；`900` 為內建預設 |
-| `markdownEditorTweaks.imageZoom` | `true` | 單擊圖片開啟放大視窗 |
-| `markdown.preview.fontSize` | — | 內建設定，Markdown Editor 會即時套用 |
+| `markdownEditorTweaks.lightTheme` | `true` | Always use a light color scheme |
+| `markdownEditorTweaks.width` | `"1200"` | Maximum content width: px (e.g. `"1200"`), a percentage of the tab width (e.g. `"80%"`), or `full`; `900` is the built-in default |
+| `markdownEditorTweaks.imageZoom` | `true` | Click an image to open the lightbox |
+| `markdown.preview.fontSize` | — | Built-in setting; the Markdown Editor applies it immediately |
 
-指令：
+Commands:
 
-- **Markdown Editor：寬度 / 字型 / 配色 / 圖片**：開啟選單（同齒輪按鈕）
-- **Markdown Editor Tweaks：重新套用樣式**
-- **Markdown Editor Tweaks：還原內建樣式**
+- **Markdown Editor: Width / Font / Colors / Images**: opens the menu (same as the gear button)
+- **Markdown Editor Tweaks: Re-apply Styles**
+- **Markdown Editor Tweaks: Restore Built-in Styles**
 
-## 圖片放大
+## Image zoom
 
-- 單擊圖片：開啟彈出視窗，大圖縮放到符合視窗，小圖以原始大小顯示
-- 下方工具列：− / 目前比例 / + / 符合視窗 / 100% / 關閉
-- 快捷鍵：`+` 或 `=` 放大、`-` 縮小、`0` 符合視窗、`1` 原始大小、`Esc` 關閉
-- 點圖片：大圖在「符合視窗 ↔ 100%」間切換，小圖在「100% ↔ 200%」間切換（以點擊處為中心）
-- 滾輪或觸控板雙指開合：縮放；拖曳：移動
-- 點背景：關閉
+- Click an image: opens the lightbox. Large images are fitted to the window; small images are shown at actual size
+- Toolbar at the bottom: − / current zoom / + / Fit / 100% / close
+- Keys: `+` or `=` zoom in, `-` zoom out, `0` fit to window, `1` actual size, `Esc` close
+- Click the image: large images toggle between fit and 100%, small images between 100% and 200%, centred on the click
+- Mouse wheel or trackpad pinch: zoom; drag: pan
+- Click the backdrop: close
 
-開啟此功能後，在編輯模式下點圖片不會再移動游標，要編輯圖片語法請點圖片旁邊或用方向鍵移過去。數學公式（KaTeX）不受影響。
+With this enabled, clicking an image in edit mode no longer moves the cursor there. To edit the image syntax, click next to the image or move there with the arrow keys. Math (KaTeX) images are not affected.
 
-## 運作方式與注意事項
+## How it works, and caveats
 
-內建 Markdown Editor 不讀 `markdown.styles`，其他擴充套件也無法把 CSS 注入它的 webview。所以本套件會修改 VS Code 安裝目錄裡的檔案：在
-`extensions/markdown-language-features/markdown-editor-out/editor.css` 末尾維護一段標記區塊：
+The built-in Markdown Editor ignores `markdown.styles`, and no extension can inject CSS into its webview. So this extension modifies files inside the VS Code installation, under `extensions/markdown-language-features/markdown-editor-out/`:
 
-- 第一次修改前會備份成 `editor.css.orig`。
-- 圖片放大功能則是在同目錄的 `editor.js` 末尾附加一段程式（本 repo 的 `imageZoom.js`），同樣會備份成 `editor.js.orig`。
-- VS Code 更新會覆蓋這些檔案，本套件啟動時會自動補回。
-- 改寬度或配色後，會自動重開目前的 Markdown 分頁；其他已開的分頁要手動重開才會套用。
+- It keeps a marked block at the end of `editor.css` (light colors and content width).
+- For image zoom, it appends this repo's `imageZoom.js` to the end of `editor.js`.
+- Before the first change it backs each file up as `editor.css.orig` / `editor.js.orig`.
+- VS Code updates overwrite these files; the extension re-applies its changes on startup.
+- After you change the width or colors, the current Markdown tab is reopened automatically. Other open Markdown tabs need to be reopened by hand.
 
-限制：
+Limitations:
 
-- VS Code 安裝目錄必須可寫入。Windows 系統版（Program Files）、Linux 套件版（`/usr/share`）、snap 版通常無法寫入。macOS 若被擋，到「系統設定 → 隱私權與安全性 → App 管理」允許 Visual Studio Code。
-- 程式碼區塊在獨立 iframe 內，沿用 VS Code 主題配色，可能仍是暗色。
-- 依賴內建 Editor 的內部 class 與 CSS 變數，VS Code 改版後可能失效。
+- The VS Code installation must be writable. The Windows system installer (Program Files), Linux package installs (`/usr/share`) and snap installs usually are not. On macOS, if writes are blocked, allow Visual Studio Code under System Settings → Privacy & Security → App Management.
+- Code blocks render in separate iframes that use the VS Code theme, so they may stay dark.
+- It relies on internal class names and CSS variables of the built-in editor, so a VS Code update may break it.
 
-## 開發與發行
+## Localization
 
-每次 push 到 `main`，GitHub Actions 會用 `vsce` 打包 `.vsix`；若 `package.json` 的版本號還沒有對應的 `v<版本>` Release，就自動建立 Release 並附上 `.vsix`。要發行新版，改 `package.json` 的 `version` 後 push 即可。
+- `package.nls.json` / `package.nls.zh-tw.json`: command titles and setting descriptions
+- `l10n/bundle.l10n.zh-tw.json`: messages and menus (keys are the English strings), including the image toolbar, whose strings are injected into the webview in the VS Code display language
+- The `zh-cn` files are copies of the `zh-tw` ones
+
+## Development and releases
+
+Every push to `main` runs GitHub Actions, which packages the `.vsix` with `vsce`. If there is no `v<version>` release yet for the version in `package.json`, it creates one with the `.vsix` attached. To publish a new version, bump `version` in `package.json` and push.
 
 ## License
 

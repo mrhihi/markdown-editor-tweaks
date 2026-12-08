@@ -1,0 +1,10 @@
+{
+  "description": "讓內建 Markdown Editor 固定淺色，並可在 Editor 內調整內文寬度、字型大小與圖片放大。",
+  "command.pick": "Markdown Editor：寬度 / 字型 / 配色 / 圖片",
+  "command.reapply": "Markdown Editor Tweaks：重新套用樣式",
+  "command.restore": "Markdown Editor Tweaks：還原內建樣式",
+  "config.lightTheme": "內建 Markdown Editor 固定使用淺色（不跟隨 VS Code 主題）。",
+  "config.width.error": "請輸入正整數 (px)、1–100% 或 full",
+  "config.width": "內建 Markdown Editor 的內文最大寬度：px 數字（例 1200）、分頁寬度百分比（例 80%）、或 full 填滿視窗。內建預設為 900。",
+  "config.imageZoom": "單擊內建 Markdown Editor 中的圖片，以彈出視窗放大檢視（工具列、+ - 0 1 快捷鍵、滾輪或觸控板縮放、拖曳，Esc 關閉）。"
+}

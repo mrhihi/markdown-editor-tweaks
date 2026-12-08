@@ -14,10 +14,13 @@ const END = '/* <<< markdown-editor-light <<< */';
 const JS_BEGIN = '/* >>> markdown-editor-tweaks:image-zoom >>> */';
 const JS_END = '/* <<< markdown-editor-tweaks:image-zoom <<< */';
 let extensionPath = __dirname;
+// imageZoom.js 在 webview 內執行，拿不到 vscode.l10n，所以由這裡翻譯後注入
+const WEBVIEW_STRINGS = ["Current zoom", "Zoom out (-)", "Zoom in (+)", "Fit", "Fit to window (0)", "Actual size (1)", "Close (Esc)"];
 const DEFAULT_WIDTH = '900';
 // 寬度：正整數 (px)、1–100 的百分比 (例 80%)、或 full
 const WIDTH_RE = /^(full|[1-9][0-9]*|([1-9][0-9]?|100)%)$/;
-const widthLabel = (w) => (w === 'full' ? '填滿視窗' : w.endsWith('%') ? `分頁寬度的 ${w}` : `${w}px`);
+const t = vscode.l10n.t;
+const widthLabel = (w) => (w === 'full' ? t('Fill window') : w.endsWith('%') ? t('{0} of tab width', w) : `${w}px`);
 
 function editorOutPath(name) {
 	return path.join(vscode.env.appRoot, 'extensions', 'markdown-language-features', 'markdown-editor-out', name);
@@ -105,7 +108,7 @@ function buildBlock({ light, width }) {
 	}
 	if (width !== DEFAULT_WIDTH) {
 		const maxw = width === 'full' || width === '100%' ? 'none' : width.endsWith('%') ? width : `${width}px`;
-		parts.push(`/* 內文欄寬（內建為程式內寫死的 900px） */\n.md-editor-content { max-width: ${maxw} !important; }`);
+		parts.push(`/* content width (built-in default is a hard-coded 900px) */\n.md-editor-content { max-width: ${maxw} !important; }`);
 	}
 	return parts.length ? `${BEGIN}\n${parts.join('\n')}\n${END}\n` : '';
 }
@@ -115,7 +118,10 @@ function buildJsBlock({ imageZoom }) {
 		return '';
 	}
 	const code = fs.readFileSync(path.join(extensionPath, 'imageZoom.js'), 'utf8');
-	return `${JS_BEGIN}\n${code.replace(/\n*$/, '')}\n${JS_END}\n`;
+	// 依 VS Code 介面語言把圖片工具列的文字一起寫進去（語言改變時，下次啟動會重新套用）
+	const strings = Object.fromEntries(WEBVIEW_STRINGS.map((s) => [s, t(s)]));
+	const l10n = `window.__mdtL10n = ${JSON.stringify(strings)};`;
+	return `${JS_BEGIN}\n${l10n}\n${code.replace(/\n*$/, '')}\n${JS_END}\n`;
 }
 
 function stripBlock(text, begin = BEGIN, end = END) {
@@ -158,10 +164,10 @@ function safeApply(settings, { quiet } = {}) {
 		return applyAll(settings);
 	} catch (err) {
 		const hint = (err.code === 'EACCES' || err.code === 'EPERM')
-			? '（macOS 可能擋下修改 App 內檔案：系統設定 → 隱私權與安全性 → App 管理，允許 Visual Studio Code）'
+			? t(' (macOS may be blocking changes to files inside the app: System Settings → Privacy & Security → App Management → allow Visual Studio Code)')
 			: '';
 		if (!quiet || hint) {
-			vscode.window.showErrorMessage(`Markdown Editor Tweaks：無法修改內建 Markdown Editor 的檔案：${err.message}${hint}`);
+			vscode.window.showErrorMessage(t('Markdown Editor Tweaks: could not modify the built-in Markdown Editor files: {0}{1}', err.message, hint));
 		}
 		return false;
 	}
@@ -201,7 +207,7 @@ async function afterPatchChange() {
 	await refreshActiveEditor();
 	const others = countOtherMarkdownTabs();
 	if (others > 0) {
-		vscode.window.setStatusBarMessage(`其他 ${others} 個 Markdown 分頁需重開才會套用新樣式`, 5000);
+		vscode.window.setStatusBarMessage(t('Reopen the other {0} Markdown tab(s) to apply the new style', others), 5000);
 	}
 }
 
@@ -213,29 +219,29 @@ async function pick() {
 
 	const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
 	const items = [
-		sep('內文寬度'),
+		sep(t('Content width')),
 		...['900', '1000', '1200', '1400', '80%', 'full'].map((w) => ({
 			label: mark(s.width === w) + widthLabel(w),
-			description: w === '900' ? '內建預設' : undefined,
+			description: w === '900' ? t('built-in default') : undefined,
 			action: { type: 'width', value: w },
 		})),
-		{ label: mark(!['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width)) + '自訂寬度…', description: ['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width) ? undefined : widthLabel(s.width), action: { type: 'width', value: 'custom' } },
-		sep('字型大小'),
+		{ label: mark(!['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width)) + t('Custom width…'), description: ['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width) ? undefined : widthLabel(s.width), action: { type: 'width', value: 'custom' } },
+		sep(t('Font size')),
 		...[14, 16, 18, 20].map((n) => ({
 			label: mark(fontSize === n) + `${n}px`,
 			action: { type: 'font', value: n },
 		})),
-		{ label: '$(blank) 自訂字型大小…', action: { type: 'font', value: 'custom' } },
-		sep('配色'),
-		{ label: mark(s.light) + '固定淺色', action: { type: 'light', value: true } },
-		{ label: mark(!s.light) + '跟隨 VS Code 主題', action: { type: 'light', value: false } },
-		sep('圖片'),
-		{ label: mark(s.imageZoom) + '點圖片放大（彈出視窗）', action: { type: 'imageZoom', value: !s.imageZoom } },
+		{ label: '$(blank) ' + t('Custom font size…'), action: { type: 'font', value: 'custom' } },
+		sep(t('Color scheme')),
+		{ label: mark(s.light) + t('Always light'), action: { type: 'light', value: true } },
+		{ label: mark(!s.light) + t('Follow VS Code theme'), action: { type: 'light', value: false } },
+		sep(t('Images')),
+		{ label: mark(s.imageZoom) + t('Click an image to zoom (lightbox)'), action: { type: 'imageZoom', value: !s.imageZoom } },
 	];
 
 	const chosen = await vscode.window.showQuickPick(items, {
-		title: 'Markdown Editor 外觀',
-		placeHolder: `目前：寬度 ${widthLabel(s.width)}、字型 ${fontSize}px、${s.light ? '淺色' : '跟隨主題'}`,
+		title: t('Markdown Editor appearance'),
+		placeHolder: t('Current: width {0}, font {1}px, {2}', widthLabel(s.width), fontSize, s.light ? t('light') : t('follows theme')),
 	});
 	if (!chosen || !chosen.action) {
 		return;
@@ -247,10 +253,10 @@ async function pick() {
 	if (type === 'width') {
 		if (value === 'custom') {
 			value = await vscode.window.showInputBox({
-				title: '內文寬度',
-				prompt: '輸入寬度：px 數字（例 1200）、分頁寬度百分比（例 80%）、或 full 表示填滿',
+				title: t('Content width'),
+				prompt: t('Enter a width: px (e.g. 1200), a percentage of the tab width (e.g. 80%), or full'),
 				value: s.width,
-				validateInput: (v) => (WIDTH_RE.test(v.trim()) ? undefined : '請輸入正整數 (px)、1–100% 或 full'),
+				validateInput: (v) => (WIDTH_RE.test(v.trim()) ? undefined : t('Enter a positive integer (px), 1–100% or full')),
 			});
 			if (!value) {
 				return;
@@ -261,10 +267,10 @@ async function pick() {
 	} else if (type === 'font') {
 		if (value === 'custom') {
 			const input = await vscode.window.showInputBox({
-				title: '字型大小',
-				prompt: '輸入字型大小 (px)',
+				title: t('Font size'),
+				prompt: t('Enter a font size (px)'),
 				value: String(fontSize),
-				validateInput: (v) => (/^[1-9][0-9]*$/.test(v.trim()) ? undefined : '請輸入正整數'),
+				validateInput: (v) => (/^[1-9][0-9]*$/.test(v.trim()) ? undefined : t('Enter a positive integer')),
 			});
 			if (!input) {
 				return;
@@ -292,13 +298,13 @@ function activate(context) {
 			if (safeApply(getSettings())) {
 				await afterPatchChange();
 			}
-			vscode.window.showInformationMessage('Markdown Editor Tweaks：已套用目前設定。');
+			vscode.window.showInformationMessage(t('Markdown Editor Tweaks: current settings applied.'));
 		}),
 		vscode.commands.registerCommand('markdownEditorTweaks.restore', async () => {
 			if (safeApply({ light: false, width: DEFAULT_WIDTH, imageZoom: false })) {
 				await afterPatchChange();
 			}
-			vscode.window.showInformationMessage('Markdown Editor Tweaks：已還原內建樣式（下次啟動 VS Code 會依設定再套用；要永久停用請停用此擴充套件）。');
+			vscode.window.showInformationMessage(t('Markdown Editor Tweaks: built-in styles restored. They are re-applied from your settings the next time VS Code starts; disable this extension to turn them off for good.'));
 		}),
 		vscode.workspace.onDidChangeConfiguration(async (e) => {
 			if (e.affectsConfiguration(SECTION) && safeApply(getSettings())) {
