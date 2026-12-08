@@ -1,5 +1,7 @@
 // 由 Markdown Editor Tweaks 附加到內建 Markdown Editor 的 editor.js 末尾，在 webview 內執行。
-// 單擊文件中的圖片開啟彈出視窗：點圖片切換「符合視窗 / 原始大小」、滾輪縮放、拖曳移動、Esc 或點背景關閉。
+// 單擊文件中的圖片開啟彈出視窗：
+//   工具列 − / + / 符合視窗 / 100% / 關閉；快捷鍵 + − 0 1 Esc；
+//   點圖片：大圖「符合視窗 ↔ 100%」、小圖「100% ↔ 200%」；滾輪或觸控板開合縮放；拖曳移動；點背景關閉。
 (() => {
 	try {
 		if (window.__mdtImageZoom) {
@@ -12,7 +14,13 @@
 .mdt-zoom-overlay img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;transform-origin:center center;cursor:zoom-in;box-shadow:0 4px 24px rgba(0,0,0,.5);background:#fff}
 .mdt-zoom-overlay img.mdt-zoomed{cursor:grab}
 .mdt-zoom-overlay img.mdt-dragging{cursor:grabbing}
-.mdt-zoom-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:4px 10px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;font:12px/1.4 var(--vscode-font-family, sans-serif);pointer-events:none;white-space:nowrap}
+.mdt-zoom-toolbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;border-radius:8px;background:rgba(30,30,30,.85);box-shadow:0 2px 12px rgba(0,0,0,.4);opacity:.6;transition:opacity .15s;cursor:default;font:13px/1 var(--vscode-font-family, sans-serif);color:#fff;white-space:nowrap}
+.mdt-zoom-toolbar:hover{opacity:1}
+.mdt-zoom-toolbar button{all:unset;box-sizing:border-box;min-width:32px;height:28px;padding:0 8px;border-radius:5px;text-align:center;cursor:pointer;color:#fff;font:inherit}
+.mdt-zoom-toolbar button:hover{background:rgba(255,255,255,.18)}
+.mdt-zoom-toolbar .mdt-zoom-big{font-size:18px}
+.mdt-zoom-toolbar .mdt-zoom-level{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.mdt-zoom-toolbar .mdt-zoom-sep{width:1px;height:18px;margin:0 4px;background:rgba(255,255,255,.3)}
 `;
 		const styleEl = document.createElement('style');
 		styleEl.textContent = STYLE;
@@ -33,16 +41,42 @@
 			overlay.className = 'mdt-zoom-overlay';
 			const img = document.createElement('img');
 			img.alt = alt || '';
-			const hint = document.createElement('div');
-			hint.className = 'mdt-zoom-hint';
-			overlay.append(img, hint);
+			const toolbar = document.createElement('div');
+			toolbar.className = 'mdt-zoom-toolbar';
+			const button = (text, title, onClick, cls) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.textContent = text;
+				b.title = title;
+				if (cls) {
+					b.className = cls;
+				}
+				b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); onClick(); });
+				return b;
+			};
+			const sepEl = () => Object.assign(document.createElement('span'), { className: 'mdt-zoom-sep' });
+			const level = document.createElement('span');
+			level.className = 'mdt-zoom-level';
+			level.title = '目前縮放比例';
+			toolbar.append(
+				button('−', '縮小（-）', () => zoomBy(1 / STEP), 'mdt-zoom-big mdt-zoom-out'),
+				level,
+				button('+', '放大（+）', () => zoomBy(STEP), 'mdt-zoom-big mdt-zoom-in'),
+				sepEl(),
+				button('符合視窗', '符合視窗（0）', () => fitView(), 'mdt-zoom-fit'),
+				button('100%', '原始大小（1）', () => actualSize(), 'mdt-zoom-actual'),
+				sepEl(),
+				button('✕', '關閉（Esc）', () => close(), 'mdt-zoom-close'),
+			);
+			overlay.append(img, toolbar);
 			document.body.appendChild(overlay);
 
+			const STEP = 1.25;
 			let scale = 1, tx = 0, ty = 0, fit = 1;
 			const render = () => {
 				img.style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px) scale(${scale})`;
 				img.classList.toggle('mdt-zoomed', scale > fit + 1e-6);
-				hint.textContent = `${Math.round(scale * 100)}%　點圖片：符合視窗 / 原始大小　滾輪：縮放　拖曳：移動　Esc：關閉`;
+				level.textContent = `${Math.round(scale * 100)}%`;
 			};
 			const computeFit = () => {
 				const pad = 40;
@@ -57,6 +91,12 @@
 				scale = newScale;
 				render();
 			};
+			const near = (a, b) => Math.abs(a - b) < 1e-3;
+			// 以視窗中心縮放
+			const zoomBy = (factor) => zoomAt(scale * factor, innerWidth / 2, innerHeight / 2);
+			const fitView = () => { scale = fit; tx = 0; ty = 0; render(); };
+			const actualSize = () => { scale = 1; tx = 0; ty = 0; render(); };
+			overlay.__api = { zoomBy, fitView, actualSize, STEP };
 
 			img.addEventListener('load', () => {
 				img.width = img.naturalWidth;
@@ -94,23 +134,27 @@
 				img.classList.remove('mdt-dragging');
 				const d = drag;
 				drag = null;
+				if (e.target instanceof Element && e.target.closest('.mdt-zoom-toolbar')) {
+					return; // 工具列由按鈕自己處理
+				}
 				if (e.target !== img && !d) {
 					close(); // 點背景
 					return;
 				}
 				if (d && !d.moved) {
-					// 點圖片：符合視窗 <-> 原始大小（以點擊位置為中心）
-					if (Math.abs(scale - fit) < 1e-6 && fit < 1) {
-						zoomAt(1, e.clientX, e.clientY);
+					// 點圖片：在初始大小（符合視窗，小圖為 100%）與放大之間切換，以點擊位置為中心
+					if (near(scale, fit)) {
+						zoomAt(fit < 1 ? 1 : 2, e.clientX, e.clientY);
 					} else {
-						scale = fit; tx = 0; ty = 0;
-						render();
+						fitView();
 					}
 				}
 			});
 			overlay.addEventListener('wheel', (e) => {
 				e.preventDefault();
-				zoomAt(scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+				// deltaMode 1 = 以行為單位（部分滑鼠）；觸控板雙指開合會帶 ctrlKey 且 delta 很小，用較大的倍率
+				const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+				zoomAt(scale * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY);
 			}, { passive: false });
 			// 不讓任何事件傳到底下的 Editor
 			for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'contextmenu']) {
@@ -136,15 +180,20 @@
 			overlay = null;
 		}
 
-		// Esc 關閉；開啟時攔下所有按鍵，避免 Editor 收到
+		// 快捷鍵：+ / = 放大、- 縮小、0 符合視窗、1 原始大小、Esc 關閉；開啟時攔下所有按鍵，避免 Editor 收到
 		addEventListener('keydown', (e) => {
 			if (!overlay) {
 				return;
 			}
 			e.stopImmediatePropagation();
 			e.preventDefault();
-			if (e.key === 'Escape') {
-				close();
+			const api = overlay.__api;
+			switch (e.key) {
+				case 'Escape': close(); break;
+				case '+': case '=': api.zoomBy(api.STEP); break;
+				case '-': case '_': api.zoomBy(1 / api.STEP); break;
+				case '0': api.fitView(); break;
+				case '1': api.actualSize(); break;
 			}
 		}, true);
 

@@ -2,7 +2,7 @@
   "name": "markdown-editor-tweaks",
   "displayName": "Markdown Editor Tweaks",
   "description": "讓內建 Markdown Editor 固定淺色，並可在 Editor 內調整內文寬度與字型大小。",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "mrhihi",
   "license": "MIT",
   "repository": {
