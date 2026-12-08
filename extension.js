@@ -11,6 +11,9 @@ const SECTION = 'markdownEditorTweaks';
 const BEGIN = '/* >>> markdown-editor-light >>> */';
 const END = '/* <<< markdown-editor-light <<< */';
 const DEFAULT_WIDTH = '900';
+// 寬度：正整數 (px)、1–100 的百分比 (例 80%)、或 full
+const WIDTH_RE = /^(full|[1-9][0-9]*|([1-9][0-9]?|100)%)$/;
+const widthLabel = (w) => (w === 'full' ? '填滿視窗' : w.endsWith('%') ? `分頁寬度的 ${w}` : `${w}px`);
 
 function cssPath() {
 	return path.join(vscode.env.appRoot, 'extensions', 'markdown-language-features', 'markdown-editor-out', 'editor.css');
@@ -83,7 +86,7 @@ const LIGHT_VARS = {
 function getSettings() {
 	const cfg = vscode.workspace.getConfiguration(SECTION);
 	let width = String(cfg.get('width', '1200')).trim();
-	if (!/^(full|[1-9][0-9]*)$/.test(width)) {
+	if (!WIDTH_RE.test(width)) {
 		width = '1200';
 	}
 	return { light: cfg.get('lightTheme', true), width };
@@ -97,7 +100,7 @@ function buildBlock({ light, width }) {
 		parts.push('html, body, body[data-vscode-theme-kind] { color-scheme: light !important; }');
 	}
 	if (width !== DEFAULT_WIDTH) {
-		const maxw = width === 'full' ? 'none' : `${width}px`;
+		const maxw = width === 'full' || width === '100%' ? 'none' : width.endsWith('%') ? width : `${width}px`;
 		parts.push(`/* 內文欄寬（內建為程式內寫死的 900px） */\n.md-editor-content { max-width: ${maxw} !important; }`);
 	}
 	return parts.length ? `${BEGIN}\n${parts.join('\n')}\n${END}\n` : '';
@@ -193,12 +196,12 @@ async function pick() {
 	const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
 	const items = [
 		sep('內文寬度'),
-		...['900', '1000', '1200', '1400', 'full'].map((w) => ({
-			label: mark(s.width === w) + (w === 'full' ? '填滿視窗' : `${w}px`),
+		...['900', '1000', '1200', '1400', '80%', 'full'].map((w) => ({
+			label: mark(s.width === w) + widthLabel(w),
 			description: w === '900' ? '內建預設' : undefined,
 			action: { type: 'width', value: w },
 		})),
-		{ label: '$(blank) 自訂寬度…', action: { type: 'width', value: 'custom' } },
+		{ label: mark(!['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width)) + '自訂寬度…', description: ['900', '1000', '1200', '1400', '80%', 'full'].includes(s.width) ? undefined : widthLabel(s.width), action: { type: 'width', value: 'custom' } },
 		sep('字型大小'),
 		...[14, 16, 18, 20].map((n) => ({
 			label: mark(fontSize === n) + `${n}px`,
@@ -212,7 +215,7 @@ async function pick() {
 
 	const chosen = await vscode.window.showQuickPick(items, {
 		title: 'Markdown Editor 外觀',
-		placeHolder: `目前：寬度 ${s.width === 'full' ? '填滿' : s.width + 'px'}、字型 ${fontSize}px、${s.light ? '淺色' : '跟隨主題'}`,
+		placeHolder: `目前：寬度 ${widthLabel(s.width)}、字型 ${fontSize}px、${s.light ? '淺色' : '跟隨主題'}`,
 	});
 	if (!chosen || !chosen.action) {
 		return;
@@ -225,9 +228,9 @@ async function pick() {
 		if (value === 'custom') {
 			value = await vscode.window.showInputBox({
 				title: '內文寬度',
-				prompt: '輸入寬度 (px)，或 full 表示填滿視窗',
+				prompt: '輸入寬度：px 數字（例 1200）、分頁寬度百分比（例 80%）、或 full 表示填滿',
 				value: s.width,
-				validateInput: (v) => (/^(full|[1-9][0-9]*)$/.test(v.trim()) ? undefined : '請輸入正整數或 full'),
+				validateInput: (v) => (WIDTH_RE.test(v.trim()) ? undefined : '請輸入正整數 (px)、1–100% 或 full'),
 			});
 			if (!value) {
 				return;
