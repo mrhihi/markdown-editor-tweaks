@@ -1,7 +1,8 @@
 // 內建 Markdown Editor (vscode.markdown.editor) 的 webview 不吃 markdown.styles，
 // 其他擴充套件也無法把 CSS 注入它的 iframe，唯一能影響它的是它自己載入的 editor.css。
 // 本套件負責在 editor.css 末尾維護一段覆寫區塊（淺色 + 內文寬度），
-// 並在 VS Code 更新蓋掉該檔後於啟動時自動補回。
+// 在 editor.js 末尾維護一段圖片放大程式（imageZoom.js），
+// 並在 VS Code 更新蓋掉這兩個檔後於啟動時自動補回。
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
@@ -10,13 +11,16 @@ const VIEW_TYPE = 'vscode.markdown.editor';
 const SECTION = 'markdownEditorTweaks';
 const BEGIN = '/* >>> markdown-editor-light >>> */';
 const END = '/* <<< markdown-editor-light <<< */';
+const JS_BEGIN = '/* >>> markdown-editor-tweaks:image-zoom >>> */';
+const JS_END = '/* <<< markdown-editor-tweaks:image-zoom <<< */';
+let extensionPath = __dirname;
 const DEFAULT_WIDTH = '900';
 // 寬度：正整數 (px)、1–100 的百分比 (例 80%)、或 full
 const WIDTH_RE = /^(full|[1-9][0-9]*|([1-9][0-9]?|100)%)$/;
 const widthLabel = (w) => (w === 'full' ? '填滿視窗' : w.endsWith('%') ? `分頁寬度的 ${w}` : `${w}px`);
 
-function cssPath() {
-	return path.join(vscode.env.appRoot, 'extensions', 'markdown-language-features', 'markdown-editor-out', 'editor.css');
+function editorOutPath(name) {
+	return path.join(vscode.env.appRoot, 'extensions', 'markdown-language-features', 'markdown-editor-out', name);
 }
 
 const LIGHT_VARS = {
@@ -89,7 +93,7 @@ function getSettings() {
 	if (!WIDTH_RE.test(width)) {
 		width = '1200';
 	}
-	return { light: cfg.get('lightTheme', true), width };
+	return { light: cfg.get('lightTheme', true), width, imageZoom: cfg.get('imageZoom', true) };
 }
 
 function buildBlock({ light, width }) {
@@ -106,24 +110,31 @@ function buildBlock({ light, width }) {
 	return parts.length ? `${BEGIN}\n${parts.join('\n')}\n${END}\n` : '';
 }
 
-function stripBlock(text) {
-	const start = text.indexOf(BEGIN);
+function buildJsBlock({ imageZoom }) {
+	if (!imageZoom) {
+		return '';
+	}
+	const code = fs.readFileSync(path.join(extensionPath, 'imageZoom.js'), 'utf8');
+	return `${JS_BEGIN}\n${code.replace(/\n*$/, '')}\n${JS_END}\n`;
+}
+
+function stripBlock(text, begin = BEGIN, end = END) {
+	const start = text.indexOf(begin);
 	if (start < 0) {
 		return text;
 	}
-	const endIdx = text.indexOf(END, start);
-	const tail = endIdx < 0 ? '' : text.slice(endIdx + END.length).replace(/^\n/, '');
-	return text.slice(0, start).replace(/\n+$/, '') + (tail ? '\n' + tail : '');
+	const endIdx = text.indexOf(end, start);
+	const tail = endIdx < 0 ? '' : text.slice(endIdx + end.length).replace(/^\n/, '');
+	// 只拿掉插入時加的那一個空行分隔，保留原檔結尾
+	return text.slice(0, start).replace(/\n$/, '') + tail;
 }
 
-/** 依設定改寫 editor.css；回傳是否有變更。 */
-function applyCss(settings) {
-	const file = cssPath();
+/** 把 file 末尾的 begin…end 區塊換成 block（空字串則移除）；回傳是否有變更。 */
+function patchFile(file, begin, end, block) {
 	const current = fs.readFileSync(file, 'utf8');
-	const hasBlock = current.includes(BEGIN);
-	const base = stripBlock(current);
-	const block = buildBlock(settings);
-	const next = block ? `${base.replace(/\n*$/, '')}\n\n${block}` : base;
+	const hasBlock = current.includes(begin);
+	const base = stripBlock(current, begin, end);
+	const next = block ? `${base}${base.endsWith('\n') ? '' : '\n'}\n${block}` : base;
 	if (next === current) {
 		return false;
 	}
@@ -135,21 +146,28 @@ function applyCss(settings) {
 	return true;
 }
 
+/** 依設定改寫 editor.css 與 editor.js；回傳是否有任何變更。 */
+function applyAll(settings) {
+	const cssChanged = patchFile(editorOutPath('editor.css'), BEGIN, END, buildBlock(settings));
+	const jsChanged = patchFile(editorOutPath('editor.js'), JS_BEGIN, JS_END, buildJsBlock(settings));
+	return cssChanged || jsChanged;
+}
+
 function safeApply(settings, { quiet } = {}) {
 	try {
-		return applyCss(settings);
+		return applyAll(settings);
 	} catch (err) {
 		const hint = (err.code === 'EACCES' || err.code === 'EPERM')
 			? '（macOS 可能擋下修改 App 內檔案：系統設定 → 隱私權與安全性 → App 管理，允許 Visual Studio Code）'
 			: '';
 		if (!quiet || hint) {
-			vscode.window.showErrorMessage(`Markdown Editor Tweaks：無法寫入 editor.css：${err.message}${hint}`);
+			vscode.window.showErrorMessage(`Markdown Editor Tweaks：無法修改內建 Markdown Editor 的檔案：${err.message}${hint}`);
 		}
 		return false;
 	}
 }
 
-/** CSS 變更後，重開目前的 Markdown Editor 分頁讓 webview 重新載入樣式。 */
+/** CSS / JS 變更後，重開目前的 Markdown Editor 分頁讓 webview 重新載入樣式。 */
 async function refreshActiveEditor() {
 	const group = vscode.window.tabGroups.activeTabGroup;
 	const tab = group.activeTab;
@@ -179,7 +197,7 @@ function countOtherMarkdownTabs() {
 	return n;
 }
 
-async function afterCssChange() {
+async function afterPatchChange() {
 	await refreshActiveEditor();
 	const others = countOtherMarkdownTabs();
 	if (others > 0) {
@@ -211,6 +229,8 @@ async function pick() {
 		sep('配色'),
 		{ label: mark(s.light) + '固定淺色', action: { type: 'light', value: true } },
 		{ label: mark(!s.light) + '跟隨 VS Code 主題', action: { type: 'light', value: false } },
+		sep('圖片'),
+		{ label: mark(s.imageZoom) + '點圖片放大（彈出視窗）', action: { type: 'imageZoom', value: !s.imageZoom } },
 	];
 
 	const chosen = await vscode.window.showQuickPick(items, {
@@ -255,11 +275,14 @@ async function pick() {
 		await fontCfg.update('fontSize', value, target);
 	} else if (type === 'light') {
 		await vscode.workspace.getConfiguration(SECTION).update('lightTheme', value, target);
+	} else if (type === 'imageZoom') {
+		await vscode.workspace.getConfiguration(SECTION).update('imageZoom', value, target);
 	}
 	// width / lightTheme 的 CSS 更新由 onDidChangeConfiguration 處理
 }
 
 function activate(context) {
+	extensionPath = context.extensionPath;
 	// 啟動時確保 editor.css 與設定一致（VS Code 更新後會自動補回）
 	safeApply(getSettings(), { quiet: true });
 
@@ -267,19 +290,19 @@ function activate(context) {
 		vscode.commands.registerCommand('markdownEditorTweaks.pick', pick),
 		vscode.commands.registerCommand('markdownEditorTweaks.reapply', async () => {
 			if (safeApply(getSettings())) {
-				await afterCssChange();
+				await afterPatchChange();
 			}
 			vscode.window.showInformationMessage('Markdown Editor Tweaks：已套用目前設定。');
 		}),
 		vscode.commands.registerCommand('markdownEditorTweaks.restore', async () => {
-			if (safeApply({ light: false, width: DEFAULT_WIDTH })) {
-				await afterCssChange();
+			if (safeApply({ light: false, width: DEFAULT_WIDTH, imageZoom: false })) {
+				await afterPatchChange();
 			}
 			vscode.window.showInformationMessage('Markdown Editor Tweaks：已還原內建樣式（下次啟動 VS Code 會依設定再套用；要永久停用請停用此擴充套件）。');
 		}),
 		vscode.workspace.onDidChangeConfiguration(async (e) => {
 			if (e.affectsConfiguration(SECTION) && safeApply(getSettings())) {
-				await afterCssChange();
+				await afterPatchChange();
 			}
 		}),
 	);
@@ -287,4 +310,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, _test: { buildBlock, stripBlock, applyCss } };
+module.exports = { activate, deactivate, _test: { buildBlock, buildJsBlock, stripBlock, patchFile, applyAll } };

@@ -2,7 +2,7 @@
   "name": "markdown-editor-tweaks",
   "displayName": "Markdown Editor Tweaks",
   "description": "讓內建 Markdown Editor 固定淺色，並可在 Editor 內調整內文寬度與字型大小。",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "mrhihi",
   "license": "MIT",
   "repository": {
@@ -18,7 +18,7 @@
     "commands": [
       {
         "command": "markdownEditorTweaks.pick",
-        "title": "Markdown Editor：寬度 / 字型 / 配色",
+        "title": "Markdown Editor：寬度 / 字型 / 配色 / 圖片",
         "icon": "$(settings-gear)"
       },
       { "command": "markdownEditorTweaks.reapply", "title": "Markdown Editor Tweaks：重新套用樣式" },
@@ -47,6 +47,11 @@
           "pattern": "^(full|[1-9][0-9]*|([1-9][0-9]?|100)%)$",
           "patternErrorMessage": "請輸入正整數 (px)、1–100% 或 full",
           "description": "內建 Markdown Editor 的內文最大寬度：px 數字（例 1200）、分頁寬度百分比（例 80%）、或 full 填滿視窗。內建預設為 900。"
+        },
+        "markdownEditorTweaks.imageZoom": {
+          "type": "boolean",
+          "default": true,
+          "description": "單擊內建 Markdown Editor 中的圖片，以彈出視窗放大檢視（可縮放、拖曳，Esc 關閉）。"
         }
       }
     }

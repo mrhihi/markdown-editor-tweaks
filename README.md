@@ -5,6 +5,7 @@
 - 固定使用淺色，VS Code 其他部分維持原本主題
 - 調整內文寬度（內建寫死 900px）
 - 調整字型大小
+- 單擊圖片以彈出視窗放大檢視（大圖不再被縮到看不清楚）
 
 都可以直接在 Editor 裡切換：開啟 Markdown Editor 後，點右上角的齒輪按鈕。
 
@@ -24,21 +25,32 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 |---|---|---|
 | `markdownEditorTweaks.lightTheme` | `true` | 固定淺色 |
 | `markdownEditorTweaks.width` | `"1200"` | 內文最大寬度：px 數字（例 `"1200"`）、分頁寬度百分比（例 `"80%"`）、或 `full` 填滿視窗；`900` 為內建預設 |
+| `markdownEditorTweaks.imageZoom` | `true` | 單擊圖片開啟放大視窗 |
 | `markdown.preview.fontSize` | — | 內建設定，Markdown Editor 會即時套用 |
 
 指令：
 
-- **Markdown Editor：寬度 / 字型 / 配色**：開啟選單（同齒輪按鈕）
+- **Markdown Editor：寬度 / 字型 / 配色 / 圖片**：開啟選單（同齒輪按鈕）
 - **Markdown Editor Tweaks：重新套用樣式**
 - **Markdown Editor Tweaks：還原內建樣式**
 
+## 圖片放大
+
+- 單擊圖片：開啟彈出視窗，圖片縮放到符合視窗
+- 點圖片：在「符合視窗」與「原始大小」間切換（以點擊處為中心）
+- 滾輪：縮放；拖曳：移動
+- Esc 或點背景：關閉
+
+開啟此功能後，在編輯模式下點圖片不會再移動游標，要編輯圖片語法請點圖片旁邊或用方向鍵移過去。數學公式（KaTeX）不受影響。
+
 ## 運作方式與注意事項
 
-內建 Markdown Editor 不讀 `markdown.styles`，其他擴充套件也無法把 CSS 注入它的 webview。所以本套件會在 VS Code 安裝目錄裡的
+內建 Markdown Editor 不讀 `markdown.styles`，其他擴充套件也無法把 CSS 注入它的 webview。所以本套件會修改 VS Code 安裝目錄裡的檔案：在
 `extensions/markdown-language-features/markdown-editor-out/editor.css` 末尾維護一段標記區塊：
 
 - 第一次修改前會備份成 `editor.css.orig`。
-- VS Code 更新會覆蓋這個檔案，本套件啟動時會自動補回。
+- 圖片放大功能則是在同目錄的 `editor.js` 末尾附加一段程式（本 repo 的 `imageZoom.js`），同樣會備份成 `editor.js.orig`。
+- VS Code 更新會覆蓋這些檔案，本套件啟動時會自動補回。
 - 改寬度或配色後，會自動重開目前的 Markdown 分頁；其他已開的分頁要手動重開才會套用。
 
 限制：
