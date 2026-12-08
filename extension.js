@@ -1,0 +1,287 @@
+// 內建 Markdown Editor (vscode.markdown.editor) 的 webview 不吃 markdown.styles，
+// 其他擴充套件也無法把 CSS 注入它的 iframe，唯一能影響它的是它自己載入的 editor.css。
+// 本套件負責在 editor.css 末尾維護一段覆寫區塊（淺色 + 內文寬度），
+// 並在 VS Code 更新蓋掉該檔後於啟動時自動補回。
+const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
+
+const VIEW_TYPE = 'vscode.markdown.editor';
+const SECTION = 'markdownEditorTweaks';
+const BEGIN = '/* >>> markdown-editor-light >>> */';
+const END = '/* <<< markdown-editor-light <<< */';
+const DEFAULT_WIDTH = '900';
+
+function cssPath() {
+	return path.join(vscode.env.appRoot, 'extensions', 'markdown-language-features', 'markdown-editor-out', 'editor.css');
+}
+
+const LIGHT_VARS = {
+	'editor-background': '#ffffff',
+	'editor-foreground': '#24292f',
+	'foreground': '#24292f',
+	'descriptionForeground': '#57606a',
+	'disabledForeground': '#8c959f',
+	'icon-foreground': '#424a53',
+	'editorCursor-foreground': '#24292f',
+	'editorWhitespace-foreground': '#d0d7de',
+	'focusBorder': '#0969da',
+	'textLink-foreground': '#0969da',
+	'textLink-activeForeground': '#0550ae',
+	'textPreformat-foreground': '#24292f',
+	'textPreformat-background': '#eff1f3',
+	'textCodeBlock-background': '#f6f8fa',
+	'textBlockQuote-background': '#f6f8fa',
+	'textBlockQuote-border': '#d0d7de',
+	'textSeparator-foreground': '#d0d7de',
+	'editorWidget-background': '#f6f8fa',
+	'editorWidget-foreground': '#24292f',
+	'editorWidget-border': '#d0d7de',
+	'editorHoverWidget-background': '#ffffff',
+	'editorHoverWidget-foreground': '#24292f',
+	'editorHoverWidget-border': '#d0d7de',
+	'editorSuggestWidget-background': '#ffffff',
+	'editorSuggestWidget-foreground': '#24292f',
+	'editorSuggestWidget-border': '#d0d7de',
+	'editorSuggestWidget-selectedBackground': '#ddf4ff',
+	'editorSuggestWidget-selectedForeground': '#24292f',
+	'editorSuggestWidget-selectedIconForeground': '#24292f',
+	'editorSuggestWidget-highlightForeground': '#0969da',
+	'editorSuggestWidget-focusHighlightForeground': '#0969da',
+	'editor-findMatchBackground': '#fff8c5',
+	'editor-findMatchHighlightBackground': '#fff8c580',
+	'editor-symbolHighlightBackground': '#ddf4ff',
+	'widget-border': '#d0d7de',
+	'widget-shadow': 'rgba(140, 149, 159, 0.3)',
+	'menu-background': '#ffffff',
+	'menu-border': '#d0d7de',
+	'input-background': '#ffffff',
+	'input-foreground': '#24292f',
+	'input-border': '#d0d7de',
+	'input-placeholderForeground': '#6e7781',
+	'inputOption-activeBackground': '#ddf4ff',
+	'inputOption-activeBorder': '#0969da',
+	'inputOption-activeForeground': '#24292f',
+	'inputOption-hoverBackground': '#eaeef2',
+	'list-hoverBackground': '#eaeef2',
+	'list-activeSelectionBackground': '#ddf4ff',
+	'list-activeSelectionForeground': '#24292f',
+	'toolbar-hoverBackground': '#eaeef2',
+	'button-secondaryBackground': '#eaeef2',
+	'button-secondaryForeground': '#24292f',
+	'button-secondaryHoverBackground': '#d0d7de',
+	'scrollbarSlider-background': 'rgba(100, 100, 100, 0.25)',
+	'chat-requestBorder': '#d0d7de',
+	'errorForeground': '#cf222e',
+	'editorError-foreground': '#cf222e',
+	'editorWarning-foreground': '#9a6700',
+	'editorInfo-foreground': '#0969da',
+	'editorHint-foreground': '#6e7781',
+	'list-warningForeground': '#9a6700',
+};
+
+function getSettings() {
+	const cfg = vscode.workspace.getConfiguration(SECTION);
+	let width = String(cfg.get('width', '1200')).trim();
+	if (!/^(full|[1-9][0-9]*)$/.test(width)) {
+		width = '1200';
+	}
+	return { light: cfg.get('lightTheme', true), width };
+}
+
+function buildBlock({ light, width }) {
+	const parts = [];
+	if (light) {
+		const vars = Object.entries(LIGHT_VARS).map(([k, v]) => `  --vscode-${k}: ${v} !important;`).join('\n');
+		parts.push(`:root, html:root {\n  color-scheme: light !important;\n${vars}\n}`);
+		parts.push('html, body, body[data-vscode-theme-kind] { color-scheme: light !important; }');
+	}
+	if (width !== DEFAULT_WIDTH) {
+		const maxw = width === 'full' ? 'none' : `${width}px`;
+		parts.push(`/* 內文欄寬（內建為程式內寫死的 900px） */\n.md-editor-content { max-width: ${maxw} !important; }`);
+	}
+	return parts.length ? `${BEGIN}\n${parts.join('\n')}\n${END}\n` : '';
+}
+
+function stripBlock(text) {
+	const start = text.indexOf(BEGIN);
+	if (start < 0) {
+		return text;
+	}
+	const endIdx = text.indexOf(END, start);
+	const tail = endIdx < 0 ? '' : text.slice(endIdx + END.length).replace(/^\n/, '');
+	return text.slice(0, start).replace(/\n+$/, '') + (tail ? '\n' + tail : '');
+}
+
+/** 依設定改寫 editor.css；回傳是否有變更。 */
+function applyCss(settings) {
+	const file = cssPath();
+	const current = fs.readFileSync(file, 'utf8');
+	const hasBlock = current.includes(BEGIN);
+	const base = stripBlock(current);
+	const block = buildBlock(settings);
+	const next = block ? `${base.replace(/\n*$/, '')}\n\n${block}` : base;
+	if (next === current) {
+		return false;
+	}
+	if (!hasBlock) {
+		// 檔案是乾淨的（剛安裝或剛更新），先備份原檔
+		fs.writeFileSync(file + '.orig', current);
+	}
+	fs.writeFileSync(file, next);
+	return true;
+}
+
+function safeApply(settings, { quiet } = {}) {
+	try {
+		return applyCss(settings);
+	} catch (err) {
+		const hint = (err.code === 'EACCES' || err.code === 'EPERM')
+			? '（macOS 可能擋下修改 App 內檔案：系統設定 → 隱私權與安全性 → App 管理，允許 Visual Studio Code）'
+			: '';
+		if (!quiet || hint) {
+			vscode.window.showErrorMessage(`Markdown Editor Tweaks：無法寫入 editor.css：${err.message}${hint}`);
+		}
+		return false;
+	}
+}
+
+/** CSS 變更後，重開目前的 Markdown Editor 分頁讓 webview 重新載入樣式。 */
+async function refreshActiveEditor() {
+	const group = vscode.window.tabGroups.activeTabGroup;
+	const tab = group.activeTab;
+	if (!tab || !(tab.input instanceof vscode.TabInputCustom) || tab.input.viewType !== VIEW_TYPE) {
+		return;
+	}
+	if (tab.isDirty) {
+		await vscode.commands.executeCommand('workbench.action.webview.reloadWebviewAction');
+		return;
+	}
+	const uri = tab.input.uri;
+	const viewColumn = group.viewColumn;
+	await vscode.window.tabGroups.close(tab, true);
+	await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE, { viewColumn, preview: false });
+}
+
+function countOtherMarkdownTabs() {
+	const active = vscode.window.tabGroups.activeTabGroup.activeTab;
+	let n = 0;
+	for (const g of vscode.window.tabGroups.all) {
+		for (const t of g.tabs) {
+			if (t !== active && t.input instanceof vscode.TabInputCustom && t.input.viewType === VIEW_TYPE) {
+				n++;
+			}
+		}
+	}
+	return n;
+}
+
+async function afterCssChange() {
+	await refreshActiveEditor();
+	const others = countOtherMarkdownTabs();
+	if (others > 0) {
+		vscode.window.setStatusBarMessage(`其他 ${others} 個 Markdown 分頁需重開才會套用新樣式`, 5000);
+	}
+}
+
+async function pick() {
+	const s = getSettings();
+	const fontCfg = vscode.workspace.getConfiguration('markdown.preview');
+	const fontSize = fontCfg.get('fontSize');
+	const mark = (cond) => (cond ? '$(check) ' : '$(blank) ');
+
+	const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
+	const items = [
+		sep('內文寬度'),
+		...['900', '1000', '1200', '1400', 'full'].map((w) => ({
+			label: mark(s.width === w) + (w === 'full' ? '填滿視窗' : `${w}px`),
+			description: w === '900' ? '內建預設' : undefined,
+			action: { type: 'width', value: w },
+		})),
+		{ label: '$(blank) 自訂寬度…', action: { type: 'width', value: 'custom' } },
+		sep('字型大小'),
+		...[14, 16, 18, 20].map((n) => ({
+			label: mark(fontSize === n) + `${n}px`,
+			action: { type: 'font', value: n },
+		})),
+		{ label: '$(blank) 自訂字型大小…', action: { type: 'font', value: 'custom' } },
+		sep('配色'),
+		{ label: mark(s.light) + '固定淺色', action: { type: 'light', value: true } },
+		{ label: mark(!s.light) + '跟隨 VS Code 主題', action: { type: 'light', value: false } },
+	];
+
+	const chosen = await vscode.window.showQuickPick(items, {
+		title: 'Markdown Editor 外觀',
+		placeHolder: `目前：寬度 ${s.width === 'full' ? '填滿' : s.width + 'px'}、字型 ${fontSize}px、${s.light ? '淺色' : '跟隨主題'}`,
+	});
+	if (!chosen || !chosen.action) {
+		return;
+	}
+	const { type } = chosen.action;
+	let { value } = chosen.action;
+	const target = vscode.ConfigurationTarget.Global;
+
+	if (type === 'width') {
+		if (value === 'custom') {
+			value = await vscode.window.showInputBox({
+				title: '內文寬度',
+				prompt: '輸入寬度 (px)，或 full 表示填滿視窗',
+				value: s.width,
+				validateInput: (v) => (/^(full|[1-9][0-9]*)$/.test(v.trim()) ? undefined : '請輸入正整數或 full'),
+			});
+			if (!value) {
+				return;
+			}
+			value = value.trim();
+		}
+		await vscode.workspace.getConfiguration(SECTION).update('width', value, target);
+	} else if (type === 'font') {
+		if (value === 'custom') {
+			const input = await vscode.window.showInputBox({
+				title: '字型大小',
+				prompt: '輸入字型大小 (px)',
+				value: String(fontSize),
+				validateInput: (v) => (/^[1-9][0-9]*$/.test(v.trim()) ? undefined : '請輸入正整數'),
+			});
+			if (!input) {
+				return;
+			}
+			value = Number(input.trim());
+		}
+		// 內建 Markdown Editor 會即時讀取這個設定，不必改 CSS
+		await fontCfg.update('fontSize', value, target);
+	} else if (type === 'light') {
+		await vscode.workspace.getConfiguration(SECTION).update('lightTheme', value, target);
+	}
+	// width / lightTheme 的 CSS 更新由 onDidChangeConfiguration 處理
+}
+
+function activate(context) {
+	// 啟動時確保 editor.css 與設定一致（VS Code 更新後會自動補回）
+	safeApply(getSettings(), { quiet: true });
+
+	context.subscriptions.push(
+		vscode.commands.registerCommand('markdownEditorTweaks.pick', pick),
+		vscode.commands.registerCommand('markdownEditorTweaks.reapply', async () => {
+			if (safeApply(getSettings())) {
+				await afterCssChange();
+			}
+			vscode.window.showInformationMessage('Markdown Editor Tweaks：已套用目前設定。');
+		}),
+		vscode.commands.registerCommand('markdownEditorTweaks.restore', async () => {
+			if (safeApply({ light: false, width: DEFAULT_WIDTH })) {
+				await afterCssChange();
+			}
+			vscode.window.showInformationMessage('Markdown Editor Tweaks：已還原內建樣式（下次啟動 VS Code 會依設定再套用；要永久停用請停用此擴充套件）。');
+		}),
+		vscode.workspace.onDidChangeConfiguration(async (e) => {
+			if (e.affectsConfiguration(SECTION) && safeApply(getSettings())) {
+				await afterCssChange();
+			}
+		}),
+	);
+}
+
+function deactivate() {}
+
+module.exports = { activate, deactivate, _test: { buildBlock, stripBlock, applyCss } };

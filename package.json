@@ -1,0 +1,54 @@
+{
+  "name": "markdown-editor-tweaks",
+  "displayName": "Markdown Editor Tweaks",
+  "description": "讓內建 Markdown Editor 固定淺色，並可在 Editor 內調整內文寬度與字型大小。",
+  "version": "0.0.1",
+  "publisher": "mrhihi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrhihi/markdown-editor-tweaks.git"
+  },
+  "categories": ["Other"],
+  "keywords": ["markdown", "editor", "light theme"],
+  "engines": { "vscode": "^1.100.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "markdownEditorTweaks.pick",
+        "title": "Markdown Editor：寬度 / 字型 / 配色",
+        "icon": "$(settings-gear)"
+      },
+      { "command": "markdownEditorTweaks.reapply", "title": "Markdown Editor Tweaks：重新套用樣式" },
+      { "command": "markdownEditorTweaks.restore", "title": "Markdown Editor Tweaks：還原內建樣式" }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "markdownEditorTweaks.pick",
+          "when": "activeCustomEditorId == 'vscode.markdown.editor'",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Markdown Editor Tweaks",
+      "properties": {
+        "markdownEditorTweaks.lightTheme": {
+          "type": "boolean",
+          "default": true,
+          "description": "內建 Markdown Editor 固定使用淺色（不跟隨 VS Code 主題）。"
+        },
+        "markdownEditorTweaks.width": {
+          "type": "string",
+          "default": "1200",
+          "pattern": "^(full|[1-9][0-9]*)$",
+          "patternErrorMessage": "請輸入正整數 (px) 或 full",
+          "description": "內建 Markdown Editor 的內文最大寬度 (px)，full 為填滿視窗。內建預設為 900。"
+        }
+      }
+    }
+  }
+}
