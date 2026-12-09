@@ -30,5 +30,7 @@
   "Fit": "符合視窗",
   "Fit to window (0)": "符合視窗（0）",
   "Actual size (1)": "原始大小（1）",
-  "Close (Esc)": "關閉（Esc）"
+  "Close (Esc)": "關閉（Esc）",
+  "Front matter": "Front matter",
+  "Wrap long lines in front matter": "front matter 長行自動換行"
 }

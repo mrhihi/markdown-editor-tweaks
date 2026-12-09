@@ -30,6 +30,7 @@ Or, in the Extensions view, choose **⋯ → Install from VSIX…**.
 | `markdownEditorTweaks.lightTheme` | `true` | Always use a light color scheme |
 | `markdownEditorTweaks.width` | `"1200"` | Maximum content width: px (e.g. `"1200"`), a percentage of the tab width (e.g. `"80%"`), or `full`; `900` is the built-in default |
 | `markdownEditorTweaks.imageZoom` | `true` | Click an image to open the lightbox |
+| `markdownEditorTweaks.frontMatterWrap` | `true` | Wrap long lines in the YAML front matter |
 | `markdown.preview.fontSize` | — | Built-in setting; the Markdown Editor applies it immediately |
 
 Commands:

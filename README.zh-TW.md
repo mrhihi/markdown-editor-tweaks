@@ -30,6 +30,7 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 | `markdownEditorTweaks.lightTheme` | `true` | 固定淺色 |
 | `markdownEditorTweaks.width` | `"1200"` | 內文最大寬度：px 數字（例 `"1200"`）、分頁寬度百分比（例 `"80%"`）、或 `full` 填滿視窗；`900` 為內建預設 |
 | `markdownEditorTweaks.imageZoom` | `true` | 單擊圖片開啟放大視窗 |
+| `markdownEditorTweaks.frontMatterWrap` | `true` | YAML front matter 長行自動換行 |
 | `markdown.preview.fontSize` | — | 內建設定，Markdown Editor 會即時套用 |
 
 指令：

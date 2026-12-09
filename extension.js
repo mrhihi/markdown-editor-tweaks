@@ -1,6 +1,6 @@
 // 內建 Markdown Editor (vscode.markdown.editor) 的 webview 不吃 markdown.styles，
 // 其他擴充套件也無法把 CSS 注入它的 iframe，唯一能影響它的是它自己載入的 editor.css。
-// 本套件負責在 editor.css 末尾維護一段覆寫區塊（淺色 + 內文寬度），
+// 本套件負責在 editor.css 末尾維護一段覆寫區塊（淺色 + 內文寬度 + front matter 換行），
 // 在 editor.js 末尾維護一段圖片放大程式（imageZoom.js），
 // 並在 VS Code 更新蓋掉這兩個檔後於啟動時自動補回。
 const vscode = require('vscode');
@@ -96,10 +96,15 @@ function getSettings() {
 	if (!WIDTH_RE.test(width)) {
 		width = '1200';
 	}
-	return { light: cfg.get('lightTheme', true), width, imageZoom: cfg.get('imageZoom', true) };
+	return {
+		light: cfg.get('lightTheme', true),
+		width,
+		imageZoom: cfg.get('imageZoom', true),
+		frontMatterWrap: cfg.get('frontMatterWrap', true),
+	};
 }
 
-function buildBlock({ light, width }) {
+function buildBlock({ light, width, frontMatterWrap }) {
 	const parts = [];
 	if (light) {
 		const vars = Object.entries(LIGHT_VARS).map(([k, v]) => `  --vscode-${k}: ${v} !important;`).join('\n');
@@ -109,6 +114,10 @@ function buildBlock({ light, width }) {
 	if (width !== DEFAULT_WIDTH) {
 		const maxw = width === 'full' || width === '100%' ? 'none' : width.endsWith('%') ? width : `${width}px`;
 		parts.push(`/* content width (built-in default is a hard-coded 900px) */\n.md-editor-content { max-width: ${maxw} !important; }`);
+	}
+	if (frontMatterWrap) {
+		// 內建編輯器把 front matter 畫成 <pre class="md-front-matter">，預設不換行只能橫向捲動
+		parts.push('/* wrap long lines in YAML front matter */\npre.md-front-matter, pre.md-front-matter code { white-space: pre-wrap !important; overflow-wrap: anywhere !important; }');
 	}
 	return parts.length ? `${BEGIN}\n${parts.join('\n')}\n${END}\n` : '';
 }
@@ -237,6 +246,8 @@ async function pick() {
 		{ label: mark(!s.light) + t('Follow VS Code theme'), action: { type: 'light', value: false } },
 		sep(t('Images')),
 		{ label: mark(s.imageZoom) + t('Click an image to zoom (lightbox)'), action: { type: 'imageZoom', value: !s.imageZoom } },
+		sep(t('Front matter')),
+		{ label: mark(s.frontMatterWrap) + t('Wrap long lines in front matter'), action: { type: 'frontMatterWrap', value: !s.frontMatterWrap } },
 	];
 
 	const chosen = await vscode.window.showQuickPick(items, {
@@ -283,8 +294,10 @@ async function pick() {
 		await vscode.workspace.getConfiguration(SECTION).update('lightTheme', value, target);
 	} else if (type === 'imageZoom') {
 		await vscode.workspace.getConfiguration(SECTION).update('imageZoom', value, target);
+	} else if (type === 'frontMatterWrap') {
+		await vscode.workspace.getConfiguration(SECTION).update('frontMatterWrap', value, target);
 	}
-	// width / lightTheme 的 CSS 更新由 onDidChangeConfiguration 處理
+	// width / lightTheme / frontMatterWrap 的 CSS 更新由 onDidChangeConfiguration 處理
 }
 
 function activate(context) {
@@ -301,7 +314,7 @@ function activate(context) {
 			vscode.window.showInformationMessage(t('Markdown Editor Tweaks: current settings applied.'));
 		}),
 		vscode.commands.registerCommand('markdownEditorTweaks.restore', async () => {
-			if (safeApply({ light: false, width: DEFAULT_WIDTH, imageZoom: false })) {
+			if (safeApply({ light: false, width: DEFAULT_WIDTH, imageZoom: false, frontMatterWrap: false })) {
 				await afterPatchChange();
 			}
 			vscode.window.showInformationMessage(t('Markdown Editor Tweaks: built-in styles restored. They are re-applied from your settings the next time VS Code starts; disable this extension to turn them off for good.'));

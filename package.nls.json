@@ -6,5 +6,6 @@
   "config.lightTheme": "Always use a light color scheme in the built-in Markdown Editor, regardless of the VS Code theme.",
   "config.width.error": "Enter a positive integer (px), 1–100% or full",
   "config.width": "Maximum content width of the built-in Markdown Editor: px (e.g. 1200), a percentage of the tab width (e.g. 80%), or full. The built-in default is 900.",
-  "config.imageZoom": "Click an image in the built-in Markdown Editor to open it in a zoomable lightbox (toolbar, + - 0 1 keys, wheel/pinch, drag, Esc to close)."
+  "config.imageZoom": "Click an image in the built-in Markdown Editor to open it in a zoomable lightbox (toolbar, + - 0 1 keys, wheel/pinch, drag, Esc to close).",
+  "config.frontMatterWrap": "Wrap long lines in the YAML front matter of the built-in Markdown Editor instead of scrolling horizontally."
 }
