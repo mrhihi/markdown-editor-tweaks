@@ -8,8 +8,9 @@ Tweaks for VS Code's built-in **Markdown Editor** (`vscode.markdown.editor`):
 - Adjust the content width (the built-in editor hard-codes 900px)
 - Adjust the font size
 - Click an image to open it in a zoomable lightbox, so large images are no longer shrunk past reading
+- Export to PDF with the same look as the editor, including code highlighting and mermaid diagrams
 
-Everything can be changed from inside the editor: open a Markdown file in the Markdown Editor and click the gear button in the top-right corner.
+Everything can be done from inside the editor: open a Markdown file in the Markdown Editor and use the gear and PDF buttons in the top-right corner.
 
 The UI follows the VS Code display language (English and Traditional Chinese; the Simplified Chinese UI also shows Traditional Chinese).
 
@@ -32,11 +33,13 @@ Or, in the Extensions view, choose **⋯ → Install from VSIX…**.
 | `markdownEditorTweaks.imageZoom` | `true` | Click an image to open the lightbox |
 | `markdownEditorTweaks.frontMatterWrap` | `true` | Wrap long lines in the YAML front matter |
 | `markdownEditorTweaks.openLargeFiles` | `false` | Also use the Markdown Editor for files over its built-in size limit (64 KB in VS Code 1.151) |
+| `markdownEditorTweaks.pdfBrowserPath` | `""` | Full path of the Chrome, Edge or Chromium executable used to export PDFs; empty finds it automatically. On macOS, use the file inside the app, e.g. `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` |
 | `markdown.preview.fontSize` | — | Built-in setting; the Markdown Editor applies it immediately |
 
 Commands:
 
 - **Markdown Editor: Width / Font / Colors / Images**: opens the menu (same as the gear button)
+- **Markdown Editor: Export PDF**: opens the export settings (same as the PDF button)
 - **Markdown Editor Tweaks: Re-apply Styles**
 - **Markdown Editor Tweaks: Restore Built-in Styles**
 
@@ -50,6 +53,28 @@ Commands:
 - Click the backdrop: close
 
 With this enabled, clicking an image in edit mode no longer moves the cursor there. To edit the image syntax, click next to the image or move there with the arrow keys. Math (KaTeX) images are not affected.
+
+## Export to PDF
+
+Click the PDF button in the top-right corner of the Markdown Editor, adjust the settings, then choose **Export PDF** and where to save the file. Unsaved changes are included.
+
+- **Page**: paper size (A4, A3, A5, B5, Letter, Legal), orientation, margins, font size and scale
+- **Content**: background colors, code highlighting, wrapping of long code lines, front matter, a new page for each H1
+- **Header and footer**: file name, page numbers. Each needs a margin of at least 10 mm, so a smaller top or bottom margin is raised
+- **Navigation**: PDF bookmarks made from the headings, shown in the PDF reader's sidebar, and how many heading levels they include
+
+The settings are remembered when you export, and used for every file. **Restore Defaults** resets the form. The PDF is always light and fills the paper width, whatever the VS Code theme and the editor's content width are.
+
+Limitations:
+
+- It needs Chrome, Edge or Chromium, which it runs in the background. If yours is not found, set `markdownEditorTweaks.pdfBrowserPath`.
+- Code colors are close to the editor's, but not identical.
+- It relies on internals of the built-in editor, so a VS Code update may break it.
+- Links to headings in the same document jump to them in the PDF. Links to custom HTML anchors (such as `<a id>`) and relative links to other files are not clickable.
+- Collapsed `<details>` sections are always expanded in the PDF.
+- With wrapping turned off, the part of a code line that does not fit the page is cut off.
+- Only files on this computer are supported, not unsaved new files or remote windows.
+- Tested on macOS only; Windows and Linux are untested.
 
 ## Large files
 
@@ -80,7 +105,7 @@ Limitations:
 ## Localization
 
 - `package.nls.json` / `package.nls.zh-tw.json`: command titles and setting descriptions
-- `l10n/bundle.l10n.zh-tw.json`: messages and menus (keys are the English strings), including the image toolbar, whose strings are injected into the webview in the VS Code display language
+- `l10n/bundle.l10n.zh-tw.json`: messages and menus (keys are the English strings), including the image toolbar and the PDF export settings, whose strings are injected into their webviews in the VS Code display language
 - The `zh-cn` files are copies of the `zh-tw` ones
 
 ## Development and releases

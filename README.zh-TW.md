@@ -8,10 +8,11 @@
 - 調整內文寬度（內建寫死 900px）
 - 調整字型大小
 - 單擊圖片以彈出視窗放大檢視（大圖不再被縮到看不清楚）
+- 匯出 PDF，外觀和 Editor 一致，包含程式碼上色與 mermaid 圖
 
 介面文字跟隨 VS Code 的顯示語言（英文、繁體中文；簡體中文介面也顯示繁體中文）。
 
-都可以直接在 Editor 裡切換：開啟 Markdown Editor 後，點右上角的齒輪按鈕。
+都可以直接在 Editor 裡操作：開啟 Markdown Editor 後，點右上角的齒輪或 PDF 按鈕。
 
 ## 安裝
 
@@ -32,11 +33,13 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 | `markdownEditorTweaks.imageZoom` | `true` | 單擊圖片開啟放大視窗 |
 | `markdownEditorTweaks.frontMatterWrap` | `true` | YAML front matter 長行自動換行 |
 | `markdownEditorTweaks.openLargeFiles` | `false` | 超過內建大小上限（VS Code 1.151 為 64 KB）的檔案也用 Markdown Editor 開啟 |
+| `markdownEditorTweaks.pdfBrowserPath` | `""` | 匯出 PDF 時使用的 Chrome、Edge 或 Chromium 執行檔完整路徑，留空會自動尋找。macOS 要填 App 裡面的執行檔，例如 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` |
 | `markdown.preview.fontSize` | — | 內建設定，Markdown Editor 會即時套用 |
 
 指令：
 
 - **Markdown Editor：寬度 / 字型 / 配色 / 圖片**：開啟選單（同齒輪按鈕）
+- **Markdown Editor：匯出 PDF**：開啟匯出設定畫面（同 PDF 按鈕）
 - **Markdown Editor Tweaks：重新套用樣式**
 - **Markdown Editor Tweaks：還原內建樣式**
 
@@ -50,6 +53,28 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 - 點背景：關閉
 
 開啟此功能後，在編輯模式下點圖片不會再移動游標，要編輯圖片語法請點圖片旁邊或用方向鍵移過去。數學公式（KaTeX）不受影響。
+
+## 匯出 PDF
+
+點 Markdown Editor 右上角的 PDF 按鈕，調整設定後按「匯出 PDF」，再選擇存檔位置。還沒存檔的修改也會匯出。
+
+- **版面**：紙張（A4、A3、A5、B5、Letter、Legal）、方向、邊界、字級、縮放
+- **內容**：背景色、程式碼上色、程式碼長行換行、front matter、每個 H1 從新頁開始
+- **頁首與頁尾**：檔名、頁碼。開啟時該側邊界至少要 10 mm，設得更小會自動提高
+- **導覽**：依標題產生 PDF 書籤，顯示在 PDF 閱讀器的側邊欄；可選擇包含到第幾層標題
+
+按下匯出時會記住這次的設定，所有檔案共用；「恢復預設值」可把畫面上的參數改回預設。PDF 固定為淺色，內容填滿紙張寬度，不受 VS Code 主題和 Editor 內文寬度影響。
+
+限制：
+
+- 需要安裝 Chrome、Edge 或 Chromium，匯出時會在背景執行。找不到時請設定 `markdownEditorTweaks.pdfBrowserPath`。
+- 程式碼顏色和 Editor 接近，但不完全相同。
+- 依賴內建 Editor 的內部格式，VS Code 改版後可能失效。
+- 指向同一份文件標題的連結，在 PDF 裡可以點選跳轉；指向自訂 HTML 錨點（例如 `<a id>`）或其他檔案的相對連結不能點。
+- 收合的 `<details>` 在 PDF 裡一律展開。
+- 關閉程式碼換行時，超出頁寬的部分會被裁掉。
+- 只支援存在這台電腦上的檔案，不支援尚未存檔的新檔案與遠端視窗。
+- 目前只在 macOS 測試過，Windows 與 Linux 尚未實測。
 
 ## 大型檔案
 

@@ -2,7 +2,7 @@
   "name": "markdown-editor-tweaks",
   "displayName": "Markdown Editor Tweaks",
   "description": "%description%",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "publisher": "mrhihi",
   "license": "MIT",
   "repository": {
@@ -32,6 +32,11 @@
         "icon": "$(settings-gear)"
       },
       {
+        "command": "markdownEditorTweaks.exportPdf",
+        "title": "%command.exportPdf%",
+        "icon": "$(file-pdf)"
+      },
+      {
         "command": "markdownEditorTweaks.reapply",
         "title": "%command.reapply%"
       },
@@ -44,6 +49,11 @@
       "editor/title": [
         {
           "command": "markdownEditorTweaks.pick",
+          "when": "activeCustomEditorId == 'vscode.markdown.editor'",
+          "group": "navigation"
+        },
+        {
+          "command": "markdownEditorTweaks.exportPdf",
           "when": "activeCustomEditorId == 'vscode.markdown.editor'",
           "group": "navigation"
         }
@@ -78,6 +88,12 @@
           "type": "boolean",
           "default": false,
           "description": "%config.openLargeFiles%"
+        },
+        "markdownEditorTweaks.pdfBrowserPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.pdfBrowserPath%"
         }
       }
     }

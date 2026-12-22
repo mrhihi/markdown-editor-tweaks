@@ -6,6 +6,7 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
+const { createExportPdfCommand } = require('./pdfOptions');
 
 const VIEW_TYPE = 'vscode.markdown.editor';
 const SECTION = 'markdownEditorTweaks';
@@ -395,6 +396,9 @@ function activate(context) {
 	context.subscriptions.push(
 		watchLargeFiles(),
 		vscode.commands.registerCommand('markdownEditorTweaks.pick', pick),
+		// PDF 固定淺色、內容填滿紙張寬度
+		vscode.commands.registerCommand('markdownEditorTweaks.exportPdf', createExportPdfCommand(context,
+			() => buildBlock({ light: true, width: 'full', frontMatterWrap: getSettings().frontMatterWrap }))),
 		vscode.commands.registerCommand('markdownEditorTweaks.reapply', async () => {
 			if (safeApply(getSettings())) {
 				await afterPatchChange();
