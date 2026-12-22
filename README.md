@@ -31,6 +31,7 @@ Or, in the Extensions view, choose **⋯ → Install from VSIX…**.
 | `markdownEditorTweaks.width` | `"1200"` | Maximum content width: px (e.g. `"1200"`), a percentage of the tab width (e.g. `"80%"`), or `full`; `900` is the built-in default |
 | `markdownEditorTweaks.imageZoom` | `true` | Click an image to open the lightbox |
 | `markdownEditorTweaks.frontMatterWrap` | `true` | Wrap long lines in the YAML front matter |
+| `markdownEditorTweaks.openLargeFiles` | `false` | Also use the Markdown Editor for files over its built-in size limit (64 KB in VS Code 1.151) |
 | `markdown.preview.fontSize` | — | Built-in setting; the Markdown Editor applies it immediately |
 
 Commands:
@@ -49,6 +50,16 @@ Commands:
 - Click the backdrop: close
 
 With this enabled, clicking an image in edit mode no longer moves the cursor there. To edit the image syntax, click next to the image or move there with the arrow keys. Math (KaTeX) images are not affected.
+
+## Large files
+
+Even when the Markdown Editor is your default, VS Code opens files over 64 KB in the text editor. Turn on `markdownEditorTweaks.openLargeFiles` to switch those files to the Markdown Editor automatically.
+
+- It applies only if `workbench.editorAssociations` maps the extension, e.g. `"*.md": "vscode.markdown.editor"`.
+- The text editor may flash briefly first, and large files may be slow.
+- If you switch a file back to the text editor, it stays there until you close it.
+- Tabs already open when VS Code starts are left as they are, including a file passed on the command line.
+- It uses an internal VS Code command, so a VS Code update may break it.
 
 ## How it works, and caveats
 

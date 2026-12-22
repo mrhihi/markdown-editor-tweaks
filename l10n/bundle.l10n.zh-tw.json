@@ -32,5 +32,7 @@
   "Actual size (1)": "原始大小（1）",
   "Close (Esc)": "關閉（Esc）",
   "Front matter": "Front matter",
-  "Wrap long lines in front matter": "front matter 長行自動換行"
+  "Wrap long lines in front matter": "front matter 長行自動換行",
+  "Large files": "大型檔案",
+  "Open files over the built-in size limit in the Markdown Editor": "超過內建大小上限的檔案也用 Markdown Editor 開啟"
 }

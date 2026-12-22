@@ -7,5 +7,6 @@
   "config.width.error": "Enter a positive integer (px), 1–100% or full",
   "config.width": "Maximum content width of the built-in Markdown Editor: px (e.g. 1200), a percentage of the tab width (e.g. 80%), or full. The built-in default is 900.",
   "config.imageZoom": "Click an image in the built-in Markdown Editor to open it in a zoomable lightbox (toolbar, + - 0 1 keys, wheel/pinch, drag, Esc to close).",
-  "config.frontMatterWrap": "Wrap long lines in the YAML front matter of the built-in Markdown Editor instead of scrolling horizontally."
+  "config.frontMatterWrap": "Wrap long lines in the YAML front matter of the built-in Markdown Editor instead of scrolling horizontally.",
+  "config.openLargeFiles": "When the built-in Markdown Editor is your default for a file type, also use it for files over its size limit (64 KB in VS Code 1.151), which VS Code otherwise opens in the text editor. Large files may be slow."
 }

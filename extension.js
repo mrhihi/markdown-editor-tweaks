@@ -101,6 +101,7 @@ function getSettings() {
 		width,
 		imageZoom: cfg.get('imageZoom', true),
 		frontMatterWrap: cfg.get('frontMatterWrap', true),
+		openLargeFiles: cfg.get('openLargeFiles', false),
 	};
 }
 
@@ -220,6 +221,88 @@ async function afterPatchChange() {
 	}
 }
 
+/** 內建 Markdown Editor 宣告的檔案大小上限；超過時 VS Code 會改用文字編輯器。讀不到則回傳 undefined。 */
+function builtinMaxFileSize() {
+	const ext = vscode.extensions.getExtension('vscode.markdown-language-features');
+	const editors = ext?.packageJSON?.contributes?.customEditors;
+	return Array.isArray(editors) ? editors.find((e) => e.viewType === VIEW_TYPE)?.maxFileSize : undefined;
+}
+
+/** 使用者是否把這個副檔名的預設編輯器設成內建 Markdown Editor。 */
+function isDefaultMarkdownEditor(uri) {
+	const associations = vscode.workspace.getConfiguration('workbench', uri).get('editorAssociations') || {};
+	const ext = path.posix.extname(uri.path).toLowerCase();
+	return !!ext && Object.entries(associations).some(([glob, id]) => id === VIEW_TYPE && glob.toLowerCase() === `*${ext}`);
+}
+
+/** 目前分頁若是可以切換的文字分頁，回傳它的 URI。 */
+function activeCleanTextUri() {
+	const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+	return tab && !tab.isDirty && tab.input instanceof vscode.TabInputText ? tab.input.uri : undefined;
+}
+
+/** 把因超過大小上限而用文字編輯器開啟的 Markdown 檔，切回內建 Markdown Editor。 */
+function watchLargeFiles() {
+	// 不再自動切換的 URI：已切換過，或曾用 Markdown Editor 開著（使用者可能手動切回文字編輯器）
+	const handled = new Set();
+	let pruneTimer;
+
+	const openTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs);
+	const tabKey = (tab) => tab.input?.uri?.toString();
+
+	const prune = () => {
+		const open = new Set(openTabs().map(tabKey));
+		for (const key of handled) {
+			if (!open.has(key)) {
+				handled.delete(key);
+			}
+		}
+	};
+
+	const check = async () => {
+		for (const tab of openTabs()) {
+			if (tab.input instanceof vscode.TabInputCustom && tab.input.viewType === VIEW_TYPE) {
+				handled.add(tabKey(tab));
+			}
+		}
+		// 切換編輯器時舊分頁可能先消失、新分頁才出現，等穩定後再清掉已關閉的 URI
+		clearTimeout(pruneTimer);
+		pruneTimer = setTimeout(prune, 500);
+
+		const uri = activeCleanTextUri();
+		if (!uri || !['file', 'vscode-remote'].includes(uri.scheme) || handled.has(uri.toString())
+			|| !getSettings().openLargeFiles || !isDefaultMarkdownEditor(uri)) {
+			return;
+		}
+		const maxSize = builtinMaxFileSize();
+		if (typeof maxSize !== 'number') {
+			return;
+		}
+		const key = uri.toString();
+		try {
+			const { size } = await vscode.workspace.fs.stat(uri);
+			// 等待期間使用者可能已切到別的分頁，而下面的指令只作用在目前分頁
+			if (size <= maxSize || handled.has(key) || activeCleanTextUri()?.toString() !== key) {
+				return;
+			}
+			handled.add(key);
+			// VS Code 內部指令：原地替換分頁（vscode.openWith 會另開一個分頁）
+			await vscode.commands.executeCommand('reopenActiveEditorWith', VIEW_TYPE);
+		} catch (err) {
+			console.warn(`[${SECTION}] could not reopen ${key} in the Markdown Editor:`, err);
+		}
+	};
+
+	// 啟動時還原的分頁維持原樣
+	openTabs().map(tabKey).filter(Boolean).forEach((key) => handled.add(key));
+
+	return vscode.Disposable.from(
+		vscode.window.tabGroups.onDidChangeTabs(check),
+		vscode.window.tabGroups.onDidChangeTabGroups(check),
+		{ dispose: () => clearTimeout(pruneTimer) },
+	);
+}
+
 async function pick() {
 	const s = getSettings();
 	const fontCfg = vscode.workspace.getConfiguration('markdown.preview');
@@ -248,6 +331,8 @@ async function pick() {
 		{ label: mark(s.imageZoom) + t('Click an image to zoom (lightbox)'), action: { type: 'imageZoom', value: !s.imageZoom } },
 		sep(t('Front matter')),
 		{ label: mark(s.frontMatterWrap) + t('Wrap long lines in front matter'), action: { type: 'frontMatterWrap', value: !s.frontMatterWrap } },
+		sep(t('Large files')),
+		{ label: mark(s.openLargeFiles) + t('Open files over the built-in size limit in the Markdown Editor'), action: { type: 'openLargeFiles', value: !s.openLargeFiles } },
 	];
 
 	const chosen = await vscode.window.showQuickPick(items, {
@@ -296,6 +381,8 @@ async function pick() {
 		await vscode.workspace.getConfiguration(SECTION).update('imageZoom', value, target);
 	} else if (type === 'frontMatterWrap') {
 		await vscode.workspace.getConfiguration(SECTION).update('frontMatterWrap', value, target);
+	} else if (type === 'openLargeFiles') {
+		await vscode.workspace.getConfiguration(SECTION).update('openLargeFiles', value, target);
 	}
 	// width / lightTheme / frontMatterWrap 的 CSS 更新由 onDidChangeConfiguration 處理
 }
@@ -306,6 +393,7 @@ function activate(context) {
 	safeApply(getSettings(), { quiet: true });
 
 	context.subscriptions.push(
+		watchLargeFiles(),
 		vscode.commands.registerCommand('markdownEditorTweaks.pick', pick),
 		vscode.commands.registerCommand('markdownEditorTweaks.reapply', async () => {
 			if (safeApply(getSettings())) {

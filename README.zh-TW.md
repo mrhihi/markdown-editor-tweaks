@@ -31,6 +31,7 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 | `markdownEditorTweaks.width` | `"1200"` | 內文最大寬度：px 數字（例 `"1200"`）、分頁寬度百分比（例 `"80%"`）、或 `full` 填滿視窗；`900` 為內建預設 |
 | `markdownEditorTweaks.imageZoom` | `true` | 單擊圖片開啟放大視窗 |
 | `markdownEditorTweaks.frontMatterWrap` | `true` | YAML front matter 長行自動換行 |
+| `markdownEditorTweaks.openLargeFiles` | `false` | 超過內建大小上限（VS Code 1.151 為 64 KB）的檔案也用 Markdown Editor 開啟 |
 | `markdown.preview.fontSize` | — | 內建設定，Markdown Editor 會即時套用 |
 
 指令：
@@ -49,6 +50,16 @@ code --install-extension markdown-editor-tweaks-<版本>.vsix
 - 點背景：關閉
 
 開啟此功能後，在編輯模式下點圖片不會再移動游標，要編輯圖片語法請點圖片旁邊或用方向鍵移過去。數學公式（KaTeX）不受影響。
+
+## 大型檔案
+
+即使已把 Markdown Editor 設為預設，VS Code 仍會用文字編輯器開啟超過 64 KB 的檔案。開啟 `markdownEditorTweaks.openLargeFiles` 後，會自動把這些檔案切到 Markdown Editor。
+
+- `workbench.editorAssociations` 必須有對應副檔名的設定，例如 `"*.md": "vscode.markdown.editor"`，否則不會切換。
+- 開檔時可能先閃過文字編輯器，大檔也可能變慢。
+- 手動切回文字編輯器後會維持文字模式，直到關閉該檔案。
+- VS Code 啟動時已開啟的分頁不會切換，包括從命令列帶入的檔案。
+- 這項功能使用 VS Code 內部指令，VS Code 改版後可能失效。
 
 ## 運作方式與注意事項
 

@@ -2,7 +2,7 @@
   "name": "markdown-editor-tweaks",
   "displayName": "Markdown Editor Tweaks",
   "description": "%description%",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "publisher": "mrhihi",
   "license": "MIT",
   "repository": {
@@ -73,6 +73,11 @@
           "type": "boolean",
           "default": true,
           "description": "%config.frontMatterWrap%"
+        },
+        "markdownEditorTweaks.openLargeFiles": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.openLargeFiles%"
         }
       }
     }
